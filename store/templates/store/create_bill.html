@@ -1,0 +1,123 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Create Bill</title>
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+</head>
+<body>
+
+{% include 'store/navbar.html' %}
+
+<div class="pos-container">
+
+    <h2 class="pos-title">🧾 Create Bill (POS)</h2>
+
+    {% if error %}
+        <p class="error">{{ error }}</p>
+    {% endif %}
+
+    <!-- ================= ADD ITEM SECTION ================= -->
+    <div class="pos-add-item">
+        <form method="post" class="pos-form">
+            {% csrf_token %}
+
+            <select name="product" required>
+                {% for product in products %}
+                <option value="{{ product.id }}">
+                    {{ product.name }} | ₹{{ product.price }} | Stock: {{ product.quantity }}
+                </option>
+                {% endfor %}
+            </select>
+
+            <input type="number" name="quantity" min="1" placeholder="Qty" required>
+
+            <button type="submit">➕ Add</button>
+        </form>
+    </div>
+
+    <!-- ================= BILL ITEMS TABLE ================= -->
+    <div class="pos-table-card">
+        <h3>🛒 Bill Items</h3>
+
+        {% if cart %}
+        <table class="pos-table">
+            <tr>
+                <th>Product</th>
+                <th>Qty</th>
+                <th>Price</th>
+                <th>Total</th>
+                <th>Action</th>
+            </tr>
+
+            {% for pid, item in cart.items %}
+            <tr>
+                <td>{{ item.name }}</td>
+
+                <td>
+                    <form method="post" action="{% url 'update_qty' pid %}">
+                        {% csrf_token %}
+                        <input type="number"
+                               name="quantity"
+                               value="{{ item.quantity }}"
+                               min="1"
+                               class="qty-input">
+                    </form>
+                </td>
+
+                <td>₹ {{ item.price }}</td>
+                <td class="bill-total">₹ {{ item.total }}</td>
+
+                <td>
+                    <a href="{% url 'remove_item' pid %}" class="btn btn-danger">✖</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p class="empty-cart">No items added yet</p>
+        {% endif %}
+    </div>
+
+    <!-- ================= TOTALS ================= -->
+    <div class="pos-summary">
+        <p>Subtotal: <span>₹ {{ subtotal }}</span></p>
+        <p>GST (18%): <span>₹ {{ gst }}</span></p>
+        <h3>Grand Total: <span>₹ {{ total }}</span></h3>
+    </div>
+
+    <!-- ================= CUSTOMER DETAILS ================= -->
+    <div class="pos-customer">
+        <h3>👤 Customer Details</h3>
+
+        <form method="post"
+              action="{% if request.session.edit_bill_id %}
+                      {% url 'update_bill' request.session.edit_bill_id %}
+                      {% else %}
+                      {% url 'generate_bill' %}
+                      {% endif %}"
+              class="customer-form">
+
+            {% csrf_token %}
+
+            <input type="text" name="customer_name" placeholder="Customer Name" required>
+            <input type="text"
+                   name="mobile_no"
+                   pattern="[0-9]{10}"
+                   placeholder="Mobile Number"
+                   required>
+
+            <button type="submit" class="pos-submit">
+                {% if request.session.edit_bill_id %}
+                    🔄 Update Bill
+                {% else %}
+                    💾 Generate Bill
+                {% endif %}
+            </button>
+        </form>
+    </div>
+
+</div>
+
+</body>
+</html>

@@ -1,0 +1,75 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bill Details</title>
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+</head>
+<body>
+
+{% include 'store/navbar.html' %}
+
+<div class="bill-detail-container">
+
+    <h2 class="bill-title">🧾 Bill Details</h2>
+
+    <!-- BILL SUMMARY CARD -->
+    <div class="bill-summary-card">
+        <div class="bill-info">
+            <p><b>Bill No:</b> {{ bill.id }}</p>
+            <p><b>Date:</b> {{ bill.date }}</p>
+        </div>
+
+        <div class="bill-info">
+            <p><b>Customer Name:</b> {{ bill.customer_name }}</p>
+            <p><b>Mobile No:</b> {{ bill.mobile_no }}</p>
+        </div>
+    </div>
+
+    <!-- ITEMS TABLE -->
+    <div class="bill-items-card">
+        <table class="bill-table">
+            <tr>
+                <th>Product</th>
+                <th>Quantity</th>
+                <th>Price (₹)</th>
+                <th>Total (₹)</th>
+            </tr>
+
+            {% for item in bill.items.all %}
+            <tr>
+                <td>{{ item.product.name }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ item.price }}</td>
+                <td class="bill-total-cell">{{ item.total }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <!-- TOTALS -->
+    <div class="bill-totals-card">
+        <p>Subtotal: <span>₹ {{ bill.subtotal }}</span></p>
+        <p>GST (18%): <span>₹ {{ bill.gst }}</span></p>
+        <h3>Grand Total: <span>₹ {{ bill.total }}</span></h3>
+    </div>
+
+    <!-- ACTION BUTTONS -->
+    <div class="bill-actions">
+        <a href="{% url 'edit_bill' bill.id %}" class="btn">
+            ✏️ Edit Bill
+        </a>
+
+        <a href="{% url 'bill_pdf' bill.id %}" class="btn btn-primary">
+            📄 Download Invoice
+        </a>
+
+        <a href="{% url 'create_bill' %}" class="btn btn-success">
+            ➕ Create New Bill
+        </a>
+    </div>
+
+</div>
+
+</body>
+</html>

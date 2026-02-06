@@ -1,0 +1,119 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Dashboard</title>
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+</head>
+
+<body>
+
+    {% include 'store/navbar.html' %}
+
+    <div class="dashboard-container">
+
+        <h1 class="dashboard-title">📊 Admin Dashboard</h1>
+
+        <div class="dashboard">
+
+            <!-- Card 1 -->
+            <div class="card gradient-blue">
+                <h3>Total Products</h3>
+                <p class="card-value counter" data-value="{{ total_products }}">0</p>
+            </div>
+
+            <!-- Card 2 -->
+            <div class="card gradient-purple">
+                <h3>Total Bills</h3>
+                <p class="card-value counter" data-value="{{ total_bills }}">0</p>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="card gradient-green">
+                <h3>Total Sales</h3>
+                <p class="card-value counter" data-value="{{ total_sales }}">₹ 0</p>
+            </div>
+
+            <!-- Card 4 -->
+            <div class="card gradient-red">
+                <h3>Low Stock</h3>
+
+                <div class="low-stock-box">
+                    {% for p in low_stock %}
+                    <p class="low-stock">
+                        {{ p.name }} <span>({{ p.quantity }})</span>
+                    </p>
+                    {% empty %}
+                    <p class="ok-stock">All stock sufficient ✅</p>
+                    {% endfor %}
+                </div>
+            </div>
+          
+
+            <!-- Chart.js -->
+            <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+
+
+        </div>
+
+    </div>
+    <!-- ================= MAIN DASHBOARD ACTIONS ================= -->
+<div class="dashboard-actions">
+
+    <h2 class="section-title">⚡ Quick Actions</h2>
+
+    <div class="action-grid">
+
+        <a href="{% url 'add_product' %}" class="dash-btn blue">
+            ➕ Add Product
+        </a>
+
+        <a href="{% url 'view_products' %}" class="dash-btn purple">
+            📦 View Products
+        </a>
+
+        <a href="{% url 'create_bill' %}" class="dash-btn green">
+            🧾 Create Bill
+        </a>
+
+        <a href="{% url 'old_bills' %}" class="dash-btn orange">
+            📂 Old Bills
+        </a>
+
+        
+
+    </div>
+</div>
+
+
+    <!-- 🔥 Counter Animation -->
+    <script>
+        document.querySelectorAll('.counter').forEach(counter => {
+            const target = parseFloat(counter.dataset.value);
+            let count = 0;
+            const speed = target / 50;
+
+            const update = () => {
+                count += speed;
+                if (count < target) {
+                    counter.innerText = counter.innerText.includes("₹")
+                        ? "₹ " + Math.floor(count)
+                        : Math.floor(count);
+                    requestAnimationFrame(update);
+                } else {
+                    counter.innerText = counter.innerText.includes("₹")
+                        ? "₹ " + target
+                        : target;
+                }
+            };
+            update();
+        });
+
+    </script>
+
+</body>
+
+</html>

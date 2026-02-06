@@ -1,0 +1,37 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'store/style.css' %}">
+
+<table border="1">
+{% include 'store/navbar.html' %}
+<br>
+<h2>All Products</h2>
+
+<form method="get">
+    <input type="text" name="q" placeholder="Search product..." value="{{ query }}">
+    <button type="submit">Search</button>
+    <a href="{% url 'view_products' %}">  Clear</a>
+</form>
+<table>
+<tr>
+    <th>Name</th>
+    <th>Rate</th>
+    <th>Price</th>
+    <th>Quantity</th>
+    <th>Action</th>
+</tr>
+
+{% for product in products %}
+<tr>
+    <td>{{ product.name }}</td>
+    <td>{{ product.rate }}</td>
+    <td>{{ product.price }}</td>
+    <td>{{ product.quantity }}</td>
+    <td>
+        <a href="{% url 'edit_product' product.id %}" class="btn">Edit</a>
+    </td>
+</tr>
+{% endfor %}
+</table>
+
+<br>
+<a href="{% url 'add_product' %}">Add Product</a>

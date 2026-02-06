@@ -1,0 +1,59 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Old Bills</title>
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+</head>
+<body>
+
+{% include 'store/navbar.html' %}
+
+<h2>Old Bills</h2>
+
+<!-- 🔎 SEARCH FORM -->
+<form method="get" style="margin-bottom:15px;">
+    <input type="text"
+           name="mobile"
+           placeholder="Mobile Number"
+           value="{{ mobile }}">
+
+    <button type="submit">Search</button>
+    <a href="{% url 'old_bills' %}">Reset</a>
+</form>
+
+<table>
+    <tr>
+        <th>Bill No</th>
+        <th>Date</th>
+        <th>Customer</th>
+        <th>Mobile</th>
+        <th>Total</th>
+        <th>Actions</th>
+    </tr>
+
+    {% for bill in bills %}
+    <tr>
+        <td>{{ bill.id }}</td>
+        <td>{{ bill.date }}</td>
+        <td>{{ bill.customer_name }}</td>
+        <td>{{ bill.mobile_no }}</td>
+        <td>₹ {{ bill.total }}</td>
+        <td>
+            <a href="{% url 'bill_detail' bill.id %}">View</a> |
+            <a href="{% url 'bill_pdf' bill.id %}">PDF</a> |
+            <a href="{% url 'delete_bill' bill.id %}"
+               onclick="return confirm('Delete this bill?')">
+               Delete
+            </a>
+        </td>
+    </tr>
+    {% empty %}
+    <tr>
+        <td colspan="6">No bills found</td>
+    </tr>
+    {% endfor %}
+</table>
+
+</body>
+</html>
