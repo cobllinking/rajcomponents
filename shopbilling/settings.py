@@ -26,13 +26,17 @@ SECRET_KEY = 'django-insecure--uxl9uj3u-$h*bee*cipr&2+%%1p#yi-xz6e4d$oddgxo90-9g
 DEBUG = True
 
 ALLOWED_HOSTS = [
-    'https://electronic-components.onrender.com',
+    'electronic-components.onrender.com',
+    'electronics-shop-bagd.onrender.com',
     '.onrender.com',
 ]
 
+
 CSRF_TRUSTED_ORIGINS = [
     'https://electronic-components.onrender.com',
+    'https://electronics-shop-bagd.onrender.com',
 ]
+
 
 
 
