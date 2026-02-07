@@ -29,14 +29,14 @@ DEBUG = True
 
 ALLOWED_HOSTS = [
     'electronic-components.onrender.com',
-    'electronics-shop-bagd.onrender.com',
+    
     '.onrender.com',
 ]
 
 
 CSRF_TRUSTED_ORIGINS = [
     'https://electronic-components.onrender.com',
-    'https://electronics-shop-bagd.onrender.com',
+  
 ]
 
 CSRF_COOKIE_SECURE = True
