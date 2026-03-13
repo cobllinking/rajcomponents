@@ -1,34 +1,74 @@
 {% load static %}
-<nav class="navbar">
-    <div class="nav-logo">🧾 ShopBilling</div>
+<link rel="stylesheet" href="{% static 'store/navbar.css' %}">
 
-    <ul class="nav-links">
+<nav class="navbar">
+
+    <!-- Mobile Toggle -->
+    <div class="mobile-toggle" onclick="toggleSidebar()">
+        <i class="fas fa-bars"></i>
+    </div>
+
+    <!-- Logo -->
+    <div class="nav-left">
+        <span class="nav-logo">
+            <i class="fas fa-receipt logo-icon"></i> ShopBilling
+        </span>
+    </div>
+
+    <!-- Links -->
+    <ul class="nav-links" id="navLinks">
+
         <li>
-            <a href="{% url 'dashboard' %}"
-               class="{% if request.path == '/' %}active{% endif %}">
-               Dashboard
+            <a href="{% url 'dashboard' %}">
+                <i class="fas fa-chart-line nav-icon"></i>
+                Dashboard
             </a>
         </li>
 
-        <li class="dropdown">
-            <a href="#">Products ▾</a>
-            <ul class="dropdown-menu">
-                <li><a href="{% url 'add_product' %}">Add Product</a></li>
-                <li><a href="{% url 'view_products' %}">View Products</a></li>
-            </ul>
-        </li>
-
-        <li><a href="{% url 'create_bill' %}">Create Bill</a></li>
-        <li><a href="{% url 'old_bills' %}">Old Bills</a></li>
-
         <li>
-            <button id="themeToggle" class="theme-btn">🌙</button>
+            <a href="{% url 'add_product' %}">
+                <i class="fas fa-plus-circle nav-icon"></i>
+                Add Product
+            </a>
         </li>
 
         <li>
-            <a href="{% url 'logout' %}" class="logout-btn">Logout</a>
+            <a href="{% url 'view_products' %}">
+                <i class="fas fa-box-open nav-icon"></i>
+                View Products
+            </a>
         </li>
+
+        <li>
+            <a href="{% url 'create_bill' %}">
+                <i class="fas fa-file-invoice nav-icon"></i>
+                Create Bill
+            </a>
+        </li>
+
+        <li>
+            <a href="{% url 'bill_list' %}">
+                <i class="fas fa-folder-open nav-icon"></i>
+                Bills
+            </a>
+        </li>
+
+        <li>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="logout-btn">
+                    <i class="fas fa-sign-out-alt nav-icon"></i>
+                    Logout
+                </button>
+            </form>
+        </li>
+        
     </ul>
 </nav>
 
-<script src="{% static 'store/theme.js' %}"></script>
+<script>
+    function toggleSidebar() {
+        const nav = document.getElementById("navLinks");
+        nav.classList.toggle("active");
+    }
+</script>

@@ -1,0 +1,272 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Edit Bill</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body>
+
+{% include 'store/navbar.html' %}
+
+<div class="container py-4">
+    <div class="card p-4 shadow-lg">
+
+        <h3 class="text-warning mb-4">✏ Edit Bill</h3>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <!-- Customer Details -->
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label>Customer Name</label>
+                    <input type="text" name="customer_name"
+                           value="{{ bill.customer_name }}"
+                           class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                    <label>Mobile</label>
+                    <input type="text" name="mobile"
+                           value="{{ bill.mobile }}"
+                           class="form-control" required>
+                </div>
+            </div>
+
+            <hr>
+
+            <!-- Add Product Section -->
+            <div class="row g-3 align-items-end">
+
+                <div class="col-md-4">
+                    <label>Product</label>
+                    <select id="productSelect" class="form-select">
+                        <option value="">Choose Product</option>
+                        {% for p in products %}
+                        <option value="{{ p.id }}">{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label>Rate</label>
+                    <select id="rateSelect" class="form-select">
+                        <option value="">Choose Rate</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label>Qty</label>
+                    <input type="number" id="quantityInput"
+                           min="1" class="form-control">
+                </div>
+
+                <div class="col-md-3">
+                    <button type="button"
+                            class="btn btn-success w-100"
+                            onclick="addToCart()">➕ Add</button>
+                </div>
+
+            </div>
+
+            <hr class="my-4">
+
+            <!-- Cart Table -->
+            <table class="table table-bordered text-center">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Product</th>
+                        <th>Rate</th>
+                        <th>Qty</th>
+                        <th>Stock Left</th>
+                        <th>Total</th>
+                        <th>Remove</th>
+                    </tr>
+                </thead>
+                <tbody id="cartBody"></tbody>
+            </table>
+
+            <!-- Totals -->
+            <div class="text-end">
+                Subtotal: ₹ <span id="subtotal">0.00</span><br>
+                CGST (9%): ₹ <span id="cgst">0.00</span><br>
+                SGST (9%): ₹ <span id="sgst">0.00</span><br>
+                <h5>Grand Total: ₹ <span id="grandTotal">0.00</span></h5>
+            </div>
+
+            <input type="hidden" name="items" id="itemsInput">
+
+            <div class="text-end mt-3">
+                <button type="submit"
+                        class="btn btn-primary px-4">
+                        💾 Update Bill
+                </button>
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+<script>
+
+let cart = [];
+
+/* 🔥 PRELOAD OLD BILL ITEMS (SAFE VERSION) */
+{% for item in bill.billitem_set.all %}
+cart.push({
+    product_id: "{{ item.product.id }}",
+    product_name: "{{ item.product.name|escapejs }}",
+    price: parseFloat("{{ item.price }}"),
+    quantity: parseInt("{{ item.quantity }}"),
+    total: parseFloat("{{ item.price }}") * parseInt("{{ item.quantity }}"),
+    stock: parseInt("{{ item.rate.quantity|add:item.quantity }}")
+});
+{% endfor %}
+
+
+/* 🔥 Load Rates */
+document.getElementById("productSelect").addEventListener("change", function () {
+
+    const productId = this.value;
+    const rateSelect = document.getElementById("rateSelect");
+    rateSelect.innerHTML = '<option value="">Choose Rate</option>';
+
+    if (!productId) return;
+
+    fetch(`/products/${productId}/rates/`)
+        .then(res => res.json())
+        .then(data => {
+            data.forEach(rate => {
+                rateSelect.innerHTML += `
+                <option value="${rate.price}"
+                        data-stock="${rate.quantity}">
+                    ₹ ${rate.price} (Stock: ${rate.quantity})
+                </option>`;
+            });
+        });
+});
+
+
+/* 🔥 Add To Cart */
+function addToCart() {
+
+    const productSelect = document.getElementById("productSelect");
+    const rateSelect = document.getElementById("rateSelect");
+    const quantityInput = document.getElementById("quantityInput");
+
+    const productId = productSelect.value;
+    const productName = productSelect.options[productSelect.selectedIndex].text;
+
+    const price = parseFloat(rateSelect.value);
+    const stock = parseInt(rateSelect.options[rateSelect.selectedIndex]?.dataset.stock || 0);
+    const qty = parseInt(quantityInput.value);
+
+    if (!productId) return alert("Select product");
+    if (!price) return alert("Select rate");
+    if (!qty || qty <= 0) return alert("Invalid quantity");
+    if (qty > stock) return alert("Stock exceeded");
+
+    cart.push({
+        product_id: productId,
+        product_name: productName,
+        price: price,
+        quantity: qty,
+        total: price * qty,
+        stock: stock
+    });
+
+    renderCart();
+
+    quantityInput.value = "";
+    productSelect.value = "";
+    rateSelect.innerHTML = '<option value="">Choose Rate</option>';
+}
+
+
+/* 🔥 Render Cart */
+function renderCart() {
+
+    const tbody = document.getElementById("cartBody");
+    tbody.innerHTML = "";
+
+    cart.forEach((item, index) => {
+
+        const stockLeft = item.stock - item.quantity;
+
+        tbody.innerHTML += `
+        <tr>
+            <td>${item.product_name}</td>
+            <td>₹ ${item.price.toFixed(2)}</td>
+            <td>
+                <input type="number"
+                       value="${item.quantity}"
+                       min="1"
+                       class="form-control form-control-sm"
+                       onchange="updateQuantity(${index}, this.value)">
+            </td>
+            <td>${stockLeft}</td>
+            <td>₹ ${item.total.toFixed(2)}</td>
+            <td>
+                <button type="button"
+                        class="btn btn-sm btn-danger"
+                        onclick="removeItem(${index})">❌</button>
+            </td>
+        </tr>`;
+    });
+
+    updateTotals();
+}
+
+
+/* 🔥 Update Quantity */
+function updateQuantity(index, newQty) {
+
+    newQty = parseInt(newQty);
+
+    if (!newQty || newQty <= 0) return renderCart();
+    if (newQty > cart[index].stock) return alert("Stock exceeded");
+
+    cart[index].quantity = newQty;
+    cart[index].total = newQty * cart[index].price;
+
+    renderCart();
+}
+
+
+/* 🔥 Remove Item */
+function removeItem(index) {
+    cart.splice(index, 1);
+    renderCart();
+}
+
+
+/* 🔥 Totals */
+function updateTotals() {
+
+    let subtotal = 0;
+
+    cart.forEach(item => subtotal += item.total);
+
+    const cgst = subtotal * 0.09;
+    const sgst = subtotal * 0.09;
+    const grand = subtotal + cgst + sgst;
+
+    document.getElementById("subtotal").innerText = subtotal.toFixed(2);
+    document.getElementById("cgst").innerText = cgst.toFixed(2);
+    document.getElementById("sgst").innerText = sgst.toFixed(2);
+    document.getElementById("grandTotal").innerText = grand.toFixed(2);
+
+    document.getElementById("itemsInput").value = JSON.stringify(cart);
+}
+
+
+/* 🔥 Initial Render */
+renderCart();
+
+</script>
+
+</body>
+</html>

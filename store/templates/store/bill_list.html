@@ -1,0 +1,226 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>All Bills</title>
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            padding: 40px;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            min-height: 100vh;
+            color: #111827;
+        }
+
+        /* Page Title */
+        h2 {
+            color: white;
+            font-weight: 700;
+            margin-bottom: 25px;
+            animation: fadeIn .6s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Top Bar */
+        .top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        /* Search */
+        .top input {
+            padding: 12px;
+            border-radius: 12px;
+            border: none;
+            width: 220px;
+            transition: .3s;
+        }
+
+        .top input:focus {
+            outline: none;
+            transform: scale(1.05);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, .3);
+        }
+
+        .top button {
+            padding: 12px 18px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(45deg, #2563eb, #1d4ed8);
+            color: white;
+            cursor: pointer;
+            transition: .3s;
+        }
+
+        .top button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, .3);
+        }
+
+        /* New Bill Button */
+        .btn {
+            padding: 12px 18px;
+            background: linear-gradient(45deg, #16a34a, #22c55e);
+            color: white;
+            text-decoration: none;
+            border-radius: 14px;
+            font-weight: 600;
+            transition: .3s;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, .4);
+        }
+
+        /* Table Container */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, .3);
+            animation: fadeTable .6s ease;
+        }
+
+        @keyframes fadeTable {
+            from {
+                opacity: 0;
+                transform: scale(.98);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        /* Table Styling */
+        th,
+        td {
+            padding: 15px;
+            text-align: center;
+        }
+
+        th {
+            background: linear-gradient(45deg, #2563eb, #1d4ed8);
+            color: white;
+            font-weight: 600;
+        }
+
+        tbody tr {
+            transition: .3s;
+        }
+
+        tbody tr:hover {
+            background: #f1f5ff;
+            transform: scale(1.01);
+        }
+
+        /* View Link */
+        td a {
+            color: #2563eb;
+            font-weight: 600;
+            text-decoration: none;
+            transition: .2s;
+        }
+
+        td a:hover {
+            transform: scale(1.1);
+        }
+
+        /* Total Row */
+        tr:last-child {
+            background: #f3f4f6;
+            font-weight: 700;
+        }
+
+        /* Responsive */
+        @media(max-width:768px) {
+            body {
+                padding: 20px;
+            }
+
+            .top {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .top input {
+                width: 100%;
+            }
+        }
+    </style>
+
+</head>
+
+<body>
+    {% include 'store/navbar.html' %}
+
+    <h2>📄 All Bills</h2>
+
+    <div class="top">
+        <form method="get">
+            <input type="text" name="q" placeholder="Search customer..." value="{{ query }}">
+            <button type="submit">Search</button>
+        </form>
+
+        <a href="{% url 'create_bill' %}" class="btn">➕ New Bill</a>
+    </div>
+
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Customer</th>
+            <th>Mobile</th>
+            <th>Total</th>
+            <th>Date</th>
+            <th>View</th>
+        </tr>
+
+        {% for bill in bills %}
+        <tr>
+            <td>{{ bill.id }}</td>
+            <td>{{ bill.customer_name }}</td>
+            <td>{{ bill.mobile }}</td>
+            <td>₹ {{ bill.total_amount }}</td>
+            <td>{{ bill.created_at|date:"d-m-Y" }}</td>
+            <td>
+                <a href="{% url 'bill_detail' bill.id %}">View Bill</a>
+
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="6">No bills found</td>
+        </tr>
+        {% endfor %}
+
+        <tr>
+            <td colspan="3"><b>Total Sales</b></td>
+            <td colspan="3"><b>₹ {{ total_sales }}</b></td>
+        </tr>
+
+    </table>
+
+</body>
+
+</html>

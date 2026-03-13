@@ -1,0 +1,204 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Invoice</title>
+
+    <style>
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 12px;
+            color: #000;
+        }
+
+        .invoice-box {
+            width: 100%;
+            padding: 25px;
+            border: 1px solid #ddd;
+        }
+
+        .header-table {
+            width: 100%;
+            border-bottom: 2px solid #000;
+            margin-bottom: 15px;
+        }
+
+        .header-table td {
+            vertical-align: top;
+            padding-bottom: 10px;
+        }
+
+        .company {
+            font-size: 13px;
+        }
+
+        .company b {
+            font-size: 16px;
+        }
+
+        .invoice-title {
+            text-align: right;
+        }
+
+        .invoice-title b {
+            color: #1d4ed8;
+            font-size: 16px;
+        }
+
+        table.items {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        table.items th,
+        table.items td {
+            border: 1px solid #ddd;
+            padding: 6px;
+            text-align: center;
+        }
+
+        table.items th {
+            background: #f2f2f2;
+            font-weight: bold;
+        }
+
+        .summary-table {
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .totals {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .totals td {
+            border: 1px solid #ddd;
+            padding: 6px;
+            text-align: right;
+        }
+
+        .totals .grand {
+            font-weight: bold;
+            background: #f2f2f2;
+        }
+
+        .upi-box {
+            margin-top: 10px;
+        }
+
+        .terms {
+            margin-top: 20px;
+            font-size: 11px;
+            line-height: 1.6;
+        }
+
+        .footer {
+            margin-top: 30px;
+            border-top: 1px dashed #999;
+            padding-top: 8px;
+            text-align: center;
+            font-size: 11px;
+            color: #444;
+        }
+    </style>
+</head>
+
+<body>
+<div class="invoice-box">
+
+    <!-- HEADER -->
+    <table class="header-table">
+        <tr>
+            <td class="company">
+                <b>Electronic Components</b><br>
+                Name: Raj Garande<br>
+                Phone: 7666638403<br>
+                Address: SKN Sinhgad College of Engineering, Korti, Pandharpur
+            </td>
+
+            <td class="invoice-title">
+                <b>GST INVOICE</b><br><br>
+                Invoice No: {{ bill.invoice_no }}<br>
+                Date: {{ bill.created_at|date:"d-m-Y" }}<br>
+                Customer: {{ bill.customer_name }}<br>
+                Mobile: {{ bill.mobile }}
+            </td>
+        </tr>
+    </table>
+
+    <!-- ITEMS -->
+    <table class="items">
+        <tr>
+            <th>#</th>
+            <th>Product</th>
+            <th>Rate</th>
+            <th>Qty</th>
+            <th>Total</th>
+        </tr>
+
+        {% for item in items %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td style="text-align:left">{{ item.product.name }}</td>
+            <td>Rs. {{ item.price }}</td>
+            <td>{{ item.quantity }}</td>
+            <td>Rs. {{ item.total }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <!-- SUMMARY -->
+    <table class="summary-table">
+        <tr>
+            <td width="60%">
+                <div class="upi-box">
+                    <b>Scan & Pay (UPI)</b><br>
+                    <img src="{% static 'store/upi_qr.png' %}" width="120"><br>
+                    UPI ID: <b>7666638403@yapl</b><br>
+                    Name: <b>Rajkumar Mahadev Garande</b>
+                </div>
+            </td>
+
+            <td width="40%">
+                <table class="totals">
+                    <tr>
+                        <td>Subtotal</td>
+                        <td>Rs. {{ subtotal }}</td>
+                    </tr>
+                    <tr>
+                        <td>CGST (9%)</td>
+                        <td>Rs. {{ cgst }}</td>
+                    </tr>
+                    <tr>
+                        <td>SGST (9%)</td>
+                        <td>Rs. {{ sgst }}</td>
+                    </tr>
+                    <tr class="grand">
+                        <td>Grand Total</td>
+                        <td>Rs. {{ grand_total }}</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <!-- TERMS (NO TABLE, NO LIST) -->
+    <div class="terms">
+        <b>Terms & Conditions:</b><br>
+        1. Goods once sold will not be taken back or exchanged.<br>
+        2. No warranty on electronic components unless specified.<br>
+        3. Payment must be made in full at the time of purchase.<br>
+        4. This is a system-generated invoice.
+    </div>
+
+    <!-- FOOTER -->
+    <div class="footer">
+        © {% now "Y" %} System developed by <b>Raj Garande</b> | Contact: <b>7666638403</b>
+    </div>
+
+</div>
+</body>
+</html>

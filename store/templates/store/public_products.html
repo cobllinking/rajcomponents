@@ -1,0 +1,187 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Products</title>
+
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        /* NAVBAR */
+        .navbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 30px;
+            background: #111827;
+            color: white;
+        }
+
+        .login-btn {
+            background: #2563eb;
+            color: white;
+            padding: 10px 18px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        /* PAGE */
+        .page-container {
+            max-width: 1100px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        h2 {
+            color: white;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+
+        /* SEARCH */
+        .search-bar input {
+            width: 100%;
+            padding: 14px;
+            border-radius: 14px;
+            border: none;
+            outline: none;
+            margin-bottom: 30px;
+            font-size: 15px;
+        }
+
+        /* PRODUCT CARD */
+        .product-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .product-card:hover {
+            transform: scale(1.01);
+        }
+
+        .product-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* TABLE */
+        .rate-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .rate-table th,
+        .rate-table td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .rate-table th {
+            background: #4967ff;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 🔝 NAVBAR -->
+    <div class="navbar">
+        <h3>🛒 Electronic Shop</h3>
+        <p>Raj Garande <br>7666638403</p>
+        <a href="{% url 'login' %}" class="login-btn">🔐 Login</a>
+    </div>
+
+    <div class="page-container">
+
+        <h2>📦 Products</h2>
+
+        <!-- 🔍 SEARCH -->
+        <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="Search product...">
+        </div>
+
+        <!-- 📦 PRODUCT LIST -->
+        <div id="productList">
+            {% for product in products %}
+
+            <div class="product-card" onclick="toggleRates({{ product.id }})">
+
+                <div class="product-header">
+                    <h3>{{ product.name }}</h3>
+                    <span><strong>Total Qty:</strong> {{ product.total_quantity }}</span>
+                </div>
+
+                <!-- 🔽 TOGGLE TABLE -->
+                <table class="rate-table" id="rates-{{ product.id }}">
+                    <tr>
+                        <th>Selling Price</th>
+                        <th>Available Quantity</th>
+                    </tr>
+
+                    {% for rate in product.rates.all %}
+                    {% if rate.quantity > 0 %}
+                    <tr>
+                        <td>₹ {{ rate.price }}</td>
+                        <td>{{ rate.quantity }}</td>
+                    </tr>
+                    {% endif %}
+                    {% empty %}
+                    <tr>
+                        <td colspan="2">No stock available</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+
+            </div>
+
+            {% endfor %}
+        </div>
+
+    </div>
+
+    <!-- ⚙️ SCRIPTS -->
+    <script>
+        function toggleRates(id) {
+            const table = document.getElementById("rates-" + id);
+            if (!table) return;
+
+            table.style.display =
+                table.style.display === "table" ? "none" : "table";
+        }
+
+        // 🔍 SEARCH FILTER
+        const input = document.getElementById("searchInput");
+        const list = document.getElementById("productList");
+
+        input.addEventListener("input", () => {
+            const q = input.value.toLowerCase();
+            [...list.children].forEach(card => {
+                card.style.display =
+                    card.innerText.toLowerCase().includes(q) ? "block" : "none";
+            });
+        });
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,143 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Edit Rate</title>
+
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            min-height: 100vh;
+        }
+
+        /* Wrapper */
+        .edit-rate-wrapper {
+            max-width: 480px;
+            margin: 70px auto;
+            padding: 40px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
+            animation: fadeSlide 0.7s ease;
+            position: relative;
+        }
+
+        /* Animation */
+        @keyframes fadeSlide {
+            from {
+                opacity: 0;
+                transform: translateY(40px) scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* Title */
+        .edit-rate-title {
+            text-align: center;
+            margin-bottom: 28px;
+            font-size: 24px;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .edit-rate-title span {
+            color: #2563eb;
+        }
+
+        /* Labels */
+        label {
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        /* Inputs */
+        input {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid #d1d5db;
+            font-size: 15px;
+            margin-bottom: 18px;
+            transition: 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+            transform: scale(1.03);
+        }
+
+        /* Button */
+        button {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(45deg, #16a34a, #22c55e);
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s ease;
+        }
+
+        button:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Responsive */
+        @media(max-width:480px) {
+            .edit-rate-wrapper {
+                margin: 30px 15px;
+                padding: 25px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    {% include 'store/navbar.html' %}
+
+    <div class="edit-rate-wrapper">
+
+        <h2 class="edit-rate-title">
+            ✏️ Edit Rate – <span>{{ rate.product.name }}</span>
+        </h2>
+
+        <form method="post">
+            {% csrf_token %}
+
+            <label>Rate</label>
+            <input type="number" name="rate" step="0.01" value="{{ rate.rate }}" required>
+
+            <label>Price</label>
+            <input type="number" name="price" step="0.01" value="{{ rate.price }}" required>
+
+            <label>Quantity</label>
+            <input type="number" name="quantity" value="{{ rate.quantity }}" min="0" required>
+
+            <button type="submit">🚀 Update Rate</button>
+
+        </form>
+
+    </div>
+
+</body>
+
+</html>

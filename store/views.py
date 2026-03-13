@@ -1,502 +1,782 @@
+import os
+import uuid
+import json
 from decimal import Decimal
 
+from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Sum
-from django.http import HttpResponse
+from django.db import transaction
+from django.db.models import Q, Sum, Min
+from django.db.models.functions import TruncDate, Lower
+from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from django.template.loader import get_template
+from django.urls import reverse
+from .forms import ProductForm, ProductRateForm
+from .models import (Bill,BillItem,Product,ProductRate,CompanySettings,)
 
-from reportlab.pdfgen import canvas
+# ======================================================
+# PUBLIC VIEWS
+# ======================================================
+def public_products(request):
+    products = (
+        Product.objects
+        .prefetch_related("rates")
+        .order_by("name")   # 🔠 A to Z
+    )
+    return render(request, "store/public_products.html", {
+        "products": products
+    })
 
-from .models import Product, Bill, BillItem
-from .forms import ProductForm
-
-
-# ==================================================
-# ACCESS CONTROL
-# ==================================================
+# ======================================================
+# AUTH
+# ======================================================
 def admin_only(user):
     return user.is_superuser
 
-
-# ==================================================
-# AUTH
-# ==================================================
 def logout_view(request):
     logout(request)
-    return redirect('/login/')
+    return redirect("/login/")
 
-
-# ==================================================
+# ======================================================
 # DASHBOARD
-# ==================================================
-from django.db.models.functions import TruncDate
-
+# ======================================================
 @login_required
 @user_passes_test(admin_only)
 def dashboard(request):
-    total_products = Product.objects.count()
-    total_bills = Bill.objects.count()
-    total_sales = Bill.objects.aggregate(Sum('total'))['total__sum'] or 0
-    low_stock = Product.objects.filter(quantity__lt=5)
 
-    # 🔥 DAILY SALES DATA (last 7 days)
+    products = Product.objects.prefetch_related("rates")
+
+    total_products = products.count()
+    total_bills = Bill.objects.count()
+    total_sales = Bill.objects.aggregate(
+        Sum("total_amount")
+    )["total_amount__sum"] or 0
+
+    # ✅ Use property directly (NO SETTER)
+    low_stock = [
+        p for p in products
+        if p.total_quantity < 5
+    ]
+
+    # Sales chart data
     sales_data = (
         Bill.objects
-        .annotate(day=TruncDate('date'))
-        .values('day')
-        .annotate(total=Sum('total'))
-        .order_by('day')
+        .annotate(day=TruncDate("created_at"))
+        .values("day")
+        .annotate(total=Sum("total_amount"))
+        .order_by("day")
     )
 
-    labels = [str(item['day']) for item in sales_data]
-    values = [float(item['total']) for item in sales_data]
+    labels = [str(i["day"]) for i in sales_data]
+    values = [float(i["total"]) for i in sales_data]
 
-    context = {
-        'total_products': total_products,
-        'total_bills': total_bills,
-        'total_sales': total_sales,
-        'low_stock': low_stock,
-        'labels': labels,
-        'values': values,
-    }
-    return render(request, 'store/dashboard.html', context)
+    return render(request, "store/dashboard.html", {
+        "total_products": total_products,
+        "total_bills": total_bills,
+        "total_sales": total_sales,
+        "low_stock": low_stock,
+        "labels": labels,
+        "values": values,
+    })
 
-
-# ==================================================
-# PRODUCT MANAGEMENT
-# ==================================================
+# ======================================================
+# PRODUCTS
+# ======================================================
 @login_required
 @user_passes_test(admin_only)
 def add_product(request):
-    if request.method == 'POST':
-        form = ProductForm(request.POST)
-        if form.is_valid():
-            name = form.cleaned_data['name']
-            rate = form.cleaned_data['rate']
-            price = form.cleaned_data['price']
-            quantity = form.cleaned_data['quantity']
+    form = ProductForm(request.POST or None)
 
-            # SMART MERGE LOGIC
-            product = Product.objects.filter(name=name, rate=rate).first()
-            if product:
-                product.quantity += quantity
-                product.price = price
-                product.save()
-            else:
-                form.save()
+    if form.is_valid():
+        form.save()
+        return redirect("view_products")
 
-            return redirect('view_products')
-    else:
-        form = ProductForm()
+    return render(request, "store/add_product.html", {"form": form})
 
-    return render(request, 'store/add_product.html', {'form': form})
+# Delete Product
+@login_required
+@user_passes_test(admin_only)
+def delete_product(request, product_id):
+    product = get_object_or_404(Product, id=product_id)
+    product.delete()
+    messages.success(request, "🗑️ Product deleted successfully!")
+    return redirect("view_products")
 
-
+# View Products with search
 @login_required
 @user_passes_test(admin_only)
 def view_products(request):
-    query = request.GET.get('q')
-    products = Product.objects.filter(name__icontains=query) if query else Product.objects.all()
+    query = request.GET.get("q", "").strip()
 
-    return render(request, 'store/view_products.html', {
-        'products': products,
-        'query': query
-    })
+    products = Product.objects.prefetch_related("rates").order_by(Lower("name"))
 
+    if query:
+        products = products.filter(
+            Q(name__icontains=query)
+        ).order_by(Lower("name"))
 
+    context = {
+        "products": products,
+        "query": query,
+    }
+
+    return render(request, "store/view_products.html", context)
+
+# AJAX search for products (returns JSON)
 @login_required
 @user_passes_test(admin_only)
-def edit_product(request, pk):
-    product = get_object_or_404(Product, pk=pk)
+def product_search_ajax(request):
+    query = request.GET.get("q", "")
 
-    if request.method == 'POST':
-        form = ProductForm(request.POST, instance=product)
-        if form.is_valid():
-            form.save()
-            return redirect('view_products')
-    else:
-        form = ProductForm(instance=product)
+    products = Product.objects.filter(name__icontains=query).prefetch_related("rates")
 
-    return render(request, 'store/edit_product.html', {
-        'form': form,
-        'product': product
-    })
+    data = []
 
+    for product in products:
+        total_qty = sum(rate.quantity for rate in product.rates.all())
 
-# ==================================================
-# BILLING (SESSION CART)
-# ==================================================
+        rates_data = []
+        for rate in product.rates.all():
+            if rate.quantity > 0:
+                rates_data.append({
+                    "rate": float(rate.rate),
+                    "price": float(rate.price),
+                    "quantity": rate.quantity,
+                    "edit_url": reverse("edit_product_rate", args=[rate.id]),
+                    "delete_url": reverse("delete_product_rate", args=[rate.id]),
+                })
+
+        data.append({
+            "id": product.id,
+            "name": product.name,
+            "total_quantity": total_qty,
+            "add_rate_url": reverse("add_product_rate", args=[product.id]),
+            "rates": rates_data
+        })
+
+    return JsonResponse(data, safe=False)
+
+# ======================================================
+# PRODUCT RATES
+# ======================================================
 @login_required
 @user_passes_test(admin_only)
-def create_bill(request):
-    cart = request.session.get('cart', {})
-    products = Product.objects.all()
+def add_product_rate(request, product_id):
+    product = get_object_or_404(Product, id=product_id)
 
-    if request.method == 'POST':
-        product_id = request.POST.get('product')
-        quantity = int(request.POST.get('quantity'))
+    if request.method == "POST":
+        rate = request.POST.get("rate")
+        price = request.POST.get("price")
+        quantity = request.POST.get("quantity")
 
-        product = get_object_or_404(Product, id=product_id)
-
-        if quantity > product.quantity:
-            return render(request, 'store/create_bill.html', {
-                'products': products,
-                'cart': cart,
-                'error': 'Insufficient stock'
+        if not rate or not price or not quantity:
+            return render(request, "store/add_rate.html", {
+                "product": product,
+                "error": "All fields are required"
             })
 
-        # ADD / UPDATE CART ITEM
-        if str(product_id) in cart:
-            cart[str(product_id)]['quantity'] += quantity
-            cart[str(product_id)]['total'] = float(
-                cart[str(product_id)]['quantity'] * product.price
-            )
-        else:
-            cart[str(product_id)] = {
-                'name': product.name,
-                'price': float(product.price),   # IMPORTANT
-                'quantity': quantity,
-                'total': float(product.price * quantity)
-            }
-
-        request.session['cart'] = cart
-        request.session.modified = True
-        return redirect('create_bill')
-
-    # CALCULATE TOTALS
-    subtotal = sum(item['total'] for item in cart.values())
-    gst = round(subtotal * 0.18, 2)
-    total = round(subtotal + gst, 2)
-
-    return render(request, 'store/create_bill.html', {
-        'products': products,
-        'cart': cart,
-        'subtotal': subtotal,
-        'gst': gst,
-        'total': total
-    })
-
-
-@login_required
-@user_passes_test(admin_only)
-def remove_from_bill(request, product_id):
-    cart = request.session.get('cart', {})
-    cart.pop(str(product_id), None)
-    request.session['cart'] = cart
-    request.session.modified = True
-    return redirect('create_bill')
-
-
-@login_required
-@user_passes_test(admin_only)
-def update_quantity(request, product_id):
-    if request.method == 'POST':
-        cart = request.session.get('cart', {})
-        new_qty = int(request.POST.get('quantity'))
-
-        if str(product_id) in cart:
-            product = Product.objects.get(id=product_id)
-            if new_qty <= product.quantity:
-                cart[str(product_id)]['quantity'] = new_qty
-                cart[str(product_id)]['total'] = float(product.price * new_qty)
-
-        request.session['cart'] = cart
-        request.session.modified = True
-
-    return redirect('create_bill')
-
-
-# ==================================================
-# FINAL BILL GENERATION
-# ==================================================
-@login_required
-@user_passes_test(admin_only)
-def generate_bill(request):
-    cart = request.session.get('cart', {})
-    if not cart:
-        return redirect('create_bill')
-
-    customer_name = request.POST.get('customer_name')
-    mobile_no = request.POST.get('mobile_no')
-
-    if not customer_name or not mobile_no:
-        return redirect('create_bill')
-
-    subtotal = sum(Decimal(str(item['total'])) for item in cart.values())
-    gst = subtotal * Decimal('0.18')
-    total = subtotal + gst
-
-    bill = Bill.objects.create(
-        customer_name=customer_name,
-        mobile_no=mobile_no,
-        subtotal=subtotal,
-        gst=gst,
-        total=total
-    )
-
-    for pid, item in cart.items():
-        product = Product.objects.get(id=pid)
-
-        BillItem.objects.create(
-            bill=bill,
+        # ✅ Just create rate
+        ProductRate.objects.create(
             product=product,
-            quantity=item['quantity'],
-            price=item['price'],
-            total=item['total']
+            rate=rate,
+            price=price,
+            quantity=quantity
         )
 
-        product.quantity -= item['quantity']
-        product.save()
+        return redirect("view_products")
 
-    request.session['cart'] = {}
-    return redirect('bill_detail', bill.id)
+    return render(request, "store/add_rate.html", {"product": product})
 
-
-# ==================================================
-# BILL HISTORY
-# ==================================================
+# Edit Product Rate
 @login_required
 @user_passes_test(admin_only)
-def bill_detail(request, bill_no):
-    bill = get_object_or_404(Bill, id=bill_no)
-    return render(request, 'store/bill_detail.html', {'bill': bill})
+def edit_product_rate(request, rate_id):
+    rate = get_object_or_404(ProductRate, id=rate_id)
 
+    if request.method == "POST":
+        rate.rate = request.POST.get("rate")
+        rate.price = request.POST.get("price")
+        rate.quantity = int(request.POST.get("quantity"))
+        rate.save()
 
+        return redirect("view_products")
+
+    return render(request, "store/edit_rate.html", {
+        "rate": rate,
+        "product": rate.product
+    })
+
+# Delete Product Rate
 @login_required
 @user_passes_test(admin_only)
-def old_bills(request):
-    name = request.GET.get('name')
-    mobile = request.GET.get('mobile')
+def delete_product_rate(request, rate_id):
+    rate = get_object_or_404(ProductRate, id=rate_id)
 
-    bills = Bill.objects.all().order_by('-date')
+    if request.method == "POST":
+        rate.delete()
+        return redirect("view_products")
 
-    if name:
-        bills = bills.filter(customer_name__icontains=name)
-
-    if mobile:
-        bills = bills.filter(mobile_no__icontains=mobile)
-
-    return render(request, 'store/old_bills.html', {
-        'bills': bills,
-        'name': name,
-        'mobile': mobile,
+    return render(request, "store/delete_rate.html", {
+        "rate": rate,
+        "product": rate.product
     })
 
 
+# ======================================================
+# PRODUCT RATES API (for AJAX)
+# ======================================================
+def product_rates_api(request, product_id):
+    product = Product.objects.get(id=product_id)
+    rates = product.rates.filter(quantity__gt=0)
 
-@login_required
-@user_passes_test(admin_only)
-def delete_bill(request, bill_no):
-    bill = get_object_or_404(Bill, id=bill_no)
-
-    # RESTORE STOCK
-    for item in bill.items.all():
-        product = item.product
-        product.quantity += item.quantity
-        product.save()
-
-    bill.delete()
-    return redirect('old_bills')
-
-
-# ==================================================
-# PDF INVOICE
-# ==================================================
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import mm
-from reportlab.lib import colors
-from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Table, TableStyle, Spacer
-)
-from reportlab.lib.styles import getSampleStyleSheet
-from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
-
-@login_required
-@user_passes_test(admin_only)
-def bill_pdf(request, bill_no):
-    bill = get_object_or_404(Bill, id=bill_no)
-
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="Invoice_{bill.id}.pdf"'
-
-    doc = SimpleDocTemplate(
-        response,
-        pagesize=A4,
-        rightMargin=20,
-        leftMargin=20,
-        topMargin=20,
-        bottomMargin=20
-    )
-
-    styles = getSampleStyleSheet()
-    elements = []
-
-    # ==========================
-    # HEADER
-    # ==========================
-    elements.append(Paragraph(
-        "<b>ELECTRONIC SHOP</b><br/>"
-        "Electronic Components & Accessories<br/>"
-        "Raj Garande<br/>"
-        "Mobile: 7666638403",
-        styles['Title']
-    ))
-
-    elements.append(Spacer(1, 12))
-
-    # ==========================
-    # BILL + CUSTOMER DETAILS
-    # ==========================
-    details_table = Table([
-        ["Invoice No:   ", str(bill.id), "Date:", bill.date.strftime("%d-%m-%Y")],
-        [" Name: ", bill.customer_name, "Mobile:", bill.mobile_no],
-    ], colWidths=[70, 180, 50, 120])
-
-    details_table.setStyle(TableStyle([
-        ('GRID', (0,0), (-1,-1), 0.5, colors.black),
-        ('BACKGROUND', (0,0), (-1,0), colors.whitesmoke),
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-    ]))
-
-    elements.append(details_table)
-    elements.append(Spacer(1, 15))
-
-    # ==========================
-    # ITEMS TABLE
-    # ==========================
-    item_data = [
-        ["Sr No", "Product", "Qty", "Price (₹)", "Total (₹)"]
+    data = [
+        {
+            "price": float(rate.price),
+            "quantity": rate.quantity
+        }
+        for rate in rates
     ]
 
-    for i, item in enumerate(bill.items.all(), start=1):
-        item_data.append([
-            i,
-            item.product.name,
-            item.quantity,
-            f"{item.price:.2f}",
-            f"{item.total:.2f}"
-        ])
+    return JsonResponse(data, safe=False)
 
-    items_table = Table(item_data, colWidths=[40, 200, 50, 80, 80])
-
-    items_table.setStyle(TableStyle([
-        ('GRID', (0,0), (-1,-1), 0.5, colors.black),
-        ('BACKGROUND', (0,0), (-1,0), colors.lightgrey),
-        ('ALIGN', (2,1), (-1,-1), 'CENTER'),
-        ('ALIGN', (3,1), (-1,-1), 'RIGHT'),
-    ]))
-
-    elements.append(items_table)
-    elements.append(Spacer(1, 15))
-
-    # ==========================
-    # TOTALS SECTION
-    # ==========================
-    totals_table = Table([
-        ["Subtotal", f"₹ {bill.subtotal:.2f}"],
-        ["GST (18%)", f"₹ {bill.gst:.2f}"],
-        ["Grand Total", f"₹ {bill.total:.2f}"],
-    ], colWidths=[300, 150])
-
-    totals_table.setStyle(TableStyle([
-        ('GRID', (0,0), (-1,-1), 0.5, colors.black),
-        ('BACKGROUND', (0,-1), (-1,-1), colors.lightgrey),
-        ('ALIGN', (1,0), (-1,-1), 'RIGHT'),
-        ('FONT', (0,-1), (-1,-1), 'Helvetica-Bold'),
-    ]))
-
-    elements.append(totals_table)
-    elements.append(Spacer(1, 20))
-
-    # ==========================
-    # FOOTER
-    # ==========================
-    elements.append(Paragraph(
-        "Thank you for shopping with us!<br/>"
-        "<i>This is a computer-generated invoice.</i>",
-        styles['Normal']
-    ))
-
-    doc.build(elements)
-    return response
-
-
-
+# ======================================================
+# BILL CREATE (AJAX SYSTEM)
+# ======================================================
 @login_required
-@user_passes_test(admin_only)
-def edit_bill(request, bill_id):
-    bill = get_object_or_404(Bill, id=bill_id)
+@transaction.atomic
+def create_bill(request):
 
-    # 🔥 MARK EDIT MODE
-    request.session['edit_bill_id'] = bill.id
+    products = Product.objects.prefetch_related("rates")
 
-    # 🔥 RESTORE STOCK FIRST
-    for item in bill.items.all():
-        product = item.product
-        product.quantity += item.quantity
-        product.save()
+    if request.method == "POST":
 
-    # 🔥 LOAD BILL ITEMS INTO SESSION CART
-    cart = {}
-    for item in bill.items.all():
-        cart[str(item.product.id)] = {
-            'name': item.product.name,
-            'price': float(item.price),
-            'quantity': item.quantity,
-            'total': float(item.total),
-        }
+        customer_name = request.POST.get("customer_name", "").strip()
+        mobile = request.POST.get("mobile", "").strip()
+        items_json = request.POST.get("items")
 
-    request.session['cart'] = cart
-    request.session.modified = True
+        if not customer_name:
+            messages.error(request, "Customer name is required")
+            return redirect("create_bill")
 
-    return redirect('create_bill')
+        if not items_json:
+            messages.error(request, "Add at least one product")
+            return redirect("create_bill")
 
-@login_required
-@user_passes_test(admin_only)
-def update_bill(request, bill_id):
-    bill = get_object_or_404(Bill, id=bill_id)
-    cart = request.session.get('cart', {})
+        items = json.loads(items_json)
 
-    if not cart:
-        return redirect('create_bill')
-
-    customer_name = request.POST.get('customer_name', '').strip()
-    mobile_no = request.POST.get('mobile_no', '').strip()
-
-    # 🔥 DELETE OLD ITEMS (stock already restored)
-    bill.items.all().delete()
-
-    subtotal = sum(Decimal(str(item['total'])) for item in cart.values())
-    gst = subtotal * Decimal('0.18')
-    total = subtotal + gst
-
-    # 🔥 UPDATE SAME BILL (NO NEW BILL)
-    bill.customer_name = customer_name
-    bill.mobile_no = mobile_no
-    bill.subtotal = subtotal
-    bill.gst = gst
-    bill.total = total
-    bill.save()
-
-    # 🔥 ADD UPDATED ITEMS + REDUCE STOCK
-    for pid, item in cart.items():
-        product = Product.objects.get(id=pid)
-
-        BillItem.objects.create(
-            bill=bill,
-            product=product,
-            quantity=item['quantity'],
-            price=item['price'],
-            total=item['total']
+        bill = Bill.objects.create(
+            customer_name=customer_name,
+            mobile=mobile,
+            total_amount=0
         )
 
-        product.quantity -= item['quantity']
-        product.save()
+        grand_total = Decimal("0.00")
 
-    # 🔥 CLEAR SESSION FLAGS
-    request.session.pop('cart', None)
-    request.session.pop('edit_bill_id', None)
+        for item in items:
 
-    return redirect('bill_detail', bill.id)
+            product = get_object_or_404(Product, id=item["product_id"])
+            rate = get_object_or_404(
+                ProductRate,
+                product=product,
+                price=Decimal(str(item["price"]))
+            )
+
+            qty = int(item["quantity"])
+
+            if rate.quantity < qty:
+                messages.error(
+                    request,
+                    f"Insufficient stock for {product.name}"
+                )
+                transaction.set_rollback(True)
+                return redirect("create_bill")
+
+            item_total = rate.price * qty
+            BillItem.objects.create(
+                bill=bill,
+                product=product,
+                rate=rate,
+                quantity=qty,
+                price=rate.price   # or price from form
+            )
+
+
+
+            rate.quantity -= qty
+            rate.save()
+
+            grand_total += item_total
+
+        bill.total_amount = grand_total
+        bill.save()
+
+        messages.success(request, "Bill created successfully")
+        return redirect("bill_detail", bill.id)
+
+    return render(request, "store/create_bill.html", {
+        "products": products
+    })
+
+
+# ======================================================
+# ADD ITEM TO BILL (AJAX)
+# ======================================================
+
+CGST_RATE = Decimal("0.09")
+SGST_RATE = Decimal("0.09")
+
+@login_required
+def add_to_bill(request):
+    bill_id = request.session.get("bill_id")
+    if not bill_id:
+        return JsonResponse({"success": False, "error": "Bill not found"})
+
+    bill = get_object_or_404(Bill, id=bill_id)
+
+    rate = get_object_or_404(ProductRate, id=request.POST.get("rate_id"))
+    qty = int(request.POST.get("quantity", 0))
+
+    if qty <= 0:
+        return JsonResponse({"success": False, "error": "Invalid quantity"})
+
+    if rate.quantity <= 0:
+        return JsonResponse({
+            "success": False,
+            "error": "Stock not available for this rate"
+        })
+
+    item_total = rate.price * qty
+
+    # ✅ Create item
+    item = BillItem.objects.create(
+        bill=bill,
+        product=rate.product,   # ✅ PASS PRODUCT OBJECT
+        price=rate.price,
+        quantity=qty,
+        total_price=item_total
+    )
+
+    rate.quantity -= qty
+    rate.save()
+
+    # ✅ Update bill totals
+    bill.subtotal += item_total
+    bill.cgst = bill.subtotal * CGST_RATE
+    bill.sgst = bill.subtotal * SGST_RATE
+    bill.total_amount = bill.subtotal + bill.cgst + bill.sgst
+    bill.save()
+
+    return JsonResponse({
+        "success": True,
+
+        # ✅ totals
+        "subtotal": float(bill.subtotal),
+        "cgst": float(bill.cgst),
+        "sgst": float(bill.sgst),
+        "total": float(bill.total_amount),
+
+        # ✅ item
+        "item": {
+            "id": item.id,
+            "product": item.product.name,
+            "price": float(item.price),
+            "quantity": item.quantity,
+            "total": float(item.total_price),  # 🔥 IMPORTANT
+        }
+    })
+
+# ======================================================
+# REMOVE BILL ITEM (AJAX)
+# ======================================================
+@login_required
+def remove_bill_item(request, item_id):
+    if request.method != "POST":
+        return JsonResponse({"success": False}, status=400)
+
+    item = get_object_or_404(BillItem, id=item_id)
+    bill = item.bill
+
+    bill.total_amount -= item.total_price
+    bill.save()
+    item.delete()
+
+    return JsonResponse({
+        "success": True,
+        "total": float(bill.total_amount)
+    })
+
+# ======================================================
+# Edit Bill (Complex Logic)
+# ======================================================
+@login_required
+@transaction.atomic
+def edit_bill(request, pk):
+
+    bill = get_object_or_404(Bill, pk=pk)
+    products = Product.objects.prefetch_related("rates")
+    old_items = bill.items.all()   # related_name="items" in BillItem
+
+    if request.method == "POST":
+
+        customer_name = request.POST.get("customer_name", "").strip()
+        mobile = request.POST.get("mobile", "").strip()
+        items_json = request.POST.get("items")
+
+        if not customer_name:
+            messages.error(request, "Customer name is required")
+            return redirect("edit_bill", pk=bill.pk)
+
+        if not items_json:
+            messages.error(request, "Add at least one product")
+            return redirect("edit_bill", pk=bill.pk)
+
+        items = json.loads(items_json)
+
+        # 🔁 STEP 1: RESTORE OLD STOCK
+        for old in old_items:
+            old.rate.quantity += old.quantity
+            old.rate.save()
+
+        # 🔥 STEP 2: DELETE OLD ITEMS
+        old_items.delete()
+
+        grand_total = Decimal("0.00")
+
+        # 🔥 STEP 3: SAVE NEW ITEMS
+        for item in items:
+
+            product = get_object_or_404(Product, id=item["product_id"])
+            rate = get_object_or_404(
+                ProductRate,
+                product=product,
+                price=Decimal(str(item["price"]))
+            )
+
+            qty = int(item["quantity"])
+
+            if rate.quantity < qty:
+                messages.error(
+                    request,
+                    f"Insufficient stock for {product.name}"
+                )
+                transaction.set_rollback(True)
+                return redirect("edit_bill", pk=bill.pk)
+
+            item_total = rate.price * qty
+
+            BillItem.objects.create(
+                bill=bill,
+                product=product,
+                rate=rate,
+                quantity=qty,
+                price=rate.price
+            )
+
+            # 🔻 Deduct stock again
+            rate.quantity -= qty
+            rate.save()
+
+            grand_total += item_total
+
+        # 🔥 STEP 4: UPDATE BILL
+        bill.customer_name = customer_name
+        bill.mobile = mobile
+        bill.total_amount = grand_total
+        bill.save()
+
+        messages.success(request, "Bill updated successfully")
+        return redirect("bill_detail", bill.pk)
+
+    return render(request, "store/create_bill.html", {
+        "bill": bill,
+        "products": products
+    })
+
+
+# Update Bill Item Quantity (AJAX)
+@login_required
+def update_bill_item(request, item_id):
+    if request.method != "POST":
+        return JsonResponse({"success": False}, status=400)
+
+    item = get_object_or_404(BillItem, id=item_id)
+    bill = item.bill
+
+    try:
+        new_qty = int(request.POST.get("quantity"))
+    except (TypeError, ValueError):
+        return JsonResponse({"success": False, "error": "Invalid quantity"})
+
+    if new_qty < 1:
+        return JsonResponse({"success": False, "error": "Quantity must be >= 1"})
+
+    bill.total_amount -= item.total_price
+
+    item.quantity = new_qty
+    item.total_price = item.price * new_qty
+    item.save()
+
+    bill.total_amount += item.total_price
+    bill.save()
+
+    return JsonResponse({
+        "success": True,
+        "item_total": float(item.total_price),
+        "bill_total": float(bill.total_amount)
+    })
+
+# ======================================================
+# Delete Bill
+# ======================================================
+@login_required
+@transaction.atomic
+def delete_bill(request, bill_id):
+    """
+    Delete bill safely and restore stock
+    """
+
+    bill = get_object_or_404(Bill, id=bill_id)
+
+    if request.method == "POST":
+
+        for item in bill.items.select_related("rate"):
+            rate = item.rate
+            rate.quantity += item.quantity
+            rate.save()
+
+        bill.delete()
+
+        messages.success(request, "Bill deleted successfully")
+        return redirect("bill_list")
+
+    return render(request, "store/delete_bill.html", {
+        "bill": bill,
+        "items": bill.items.select_related("product")
+    })
+
+# ======================================================
+# Bill List with Search
+# ======================================================
+@login_required
+@user_passes_test(admin_only)
+def bill_list(request):
+    query = request.GET.get("q", "")
+
+    bills = Bill.objects.all().order_by("-created_at")
+
+    if query:
+        bills = bills.filter(customer_name__icontains=query)
+
+    total_sales = bills.aggregate(Sum("total_amount"))["total_amount__sum"] or 0
+
+    return render(request, "store/bill_list.html", {
+        "bills": bills,
+        "total_sales": total_sales,
+        "query": query
+    })
+
+# ======================================================
+# Search Product Rates API (AJAX)
+# ======================================================
+def get_product_rates(request, product_id):
+    rates = ProductRate.objects.filter(
+        product_id=product_id,
+        quantity__gt=0
+    ).order_by("-created_at")
+
+    data = []
+    for rate in rates:
+        data.append({
+            "id": rate.id,
+            "selling_price": rate.selling_price,
+            "quantity": rate.quantity,
+        })
+
+    return JsonResponse(data, safe=False)
+
+# Product Rates API (for Bill Creation)
+def product_rates(request, product_id):
+    rates = ProductRate.objects.filter(product_id=product_id)
+    return JsonResponse([
+        {
+            "id": r.id,
+            "price": float(r.price),
+            "quantity": r.quantity
+        }
+        for r in rates
+], safe=False)
+
+# Bill Product Search (AJAX)
+@login_required
+def bill_product_search(request):
+    term = request.GET.get("term", "")
+    products = Product.objects.filter(name__icontains=term)[:10]
+    return JsonResponse(
+        [{"id": p.id, "name": p.name} for p in products],
+        safe=False
+    )
+
+# ======================================================
+# Product Search for Public View (AJAX)
+# ======================================================
+def product_search(request):
+    q = request.GET.get("q", "").strip()
+
+    products = Product.objects.prefetch_related("rates").order_by(Lower("name"))
+
+    if q:
+        products = products.filter(name__icontains=q)
+
+    data = []
+
+    for product in products:
+        rates = []
+
+        for rate in product.rates.all():
+            if rate.quantity > 0:
+                rates.append({
+                    "rate": rate.rate,
+                    "price": rate.price,
+                    "quantity": rate.quantity,
+                    "edit_url": reverse("edit_product_rate", args=[rate.id]),
+                    "delete_url": reverse("delete_product_rate", args=[rate.id]),
+                })
+
+        data.append({
+            "id": product.id,
+            "name": product.name,
+            "total_quantity": product.total_quantity,
+            "add_rate_url": reverse("add_product_rate", args=[product.id]),
+            "rates": rates,
+        })
+
+    return JsonResponse(data, safe=False)
+
+# ======================================================
+
+# ➕ Add Product
+@login_required
+@user_passes_test(admin_only)
+def add_product(request):
+    form = ProductForm(request.POST or None)
+
+    if request.method == "POST":
+        if form.is_valid():
+            form.save()
+            messages.success(request, "✅ Product added successfully!")
+            return redirect("view_products")
+
+    return render(request, "store/add_product.html", {"form": form})
+
+
+# 🔍 Autocomplete (FIXED)
+def product_autocomplete(request):
+    term = request.GET.get("term", "").strip()
+
+    products = Product.objects.filter(name__icontains=term)[:10]
+
+    data = [
+        {"id": p.id, "name": p.name}
+        for p in products
+    ]
+    return JsonResponse(data, safe=False)
+# Bill Product Search (AJAX)
+@login_required
+def bill_product_rates(request, product_id):
+    rates = ProductRate.objects.filter(product_id=product_id)
+    return JsonResponse([
+        {
+            "id": r.id,
+            "rate": float(r.rate),
+            "price": float(r.price),
+        } for r in rates
+    ], safe=False)
+
+
+# ✅ Add total_quantity property to Product model (NO DB FIELD)
+@property
+def total_quantity(self):
+    return sum(r.quantity for r in self.rates.all())
+
+
+
+@login_required
+def bill_detail(request, bill_id):
+
+    bill = get_object_or_404(Bill, id=bill_id)
+
+    # 🔥 ALWAYS LOAD FRESH ITEMS FROM DATABASE
+    items = BillItem.objects.filter(bill=bill).select_related("product", "rate")
+
+    subtotal = sum(i.total for i in items)
+    cgst = subtotal * Decimal("0.09")
+    sgst = subtotal * Decimal("0.09")
+    grand_total = subtotal + cgst + sgst
+
+    return render(request, "store/bill_detail.html", {
+        "bill": bill,
+        "items": items,
+        "subtotal": subtotal,
+        "cgst": cgst,
+        "sgst": sgst,
+        "grand_total": grand_total,
+    })
+
+
+import os
+from decimal import Decimal
+from django.conf import settings
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.template.loader import get_template
+from xhtml2pdf import pisa
+
+from .models import Bill, BillItem
+
+
+def link_callback(uri, rel):
+    if uri.startswith(settings.STATIC_URL):
+        return os.path.join(settings.STATIC_ROOT, uri.replace(settings.STATIC_URL, ""))
+    if uri.startswith(settings.MEDIA_URL):
+        return os.path.join(settings.MEDIA_ROOT, uri.replace(settings.MEDIA_URL, ""))
+    return uri
+
+
+def invoice_pdf(request, bill_id):
+    bill = get_object_or_404(Bill, id=bill_id)
+    items = BillItem.objects.filter(bill=bill)
+
+    subtotal = sum((item.total for item in items), Decimal("0.00"))
+    cgst = subtotal * Decimal("0.09")
+    sgst = subtotal * Decimal("0.09")
+    grand_total = subtotal + cgst + sgst
+
+    company = getattr(bill, "company", None)
+
+    template = get_template("store/invoice.html")
+    html = template.render({
+        "bill": bill,
+        "items": items,
+        "subtotal": subtotal,
+        "cgst": cgst,
+        "sgst": sgst,
+        "grand_total": grand_total,
+        "company": company,
+    })
+
+    response = HttpResponse(content_type="application/pdf")
+    response["Content-Disposition"] = (
+        f'attachment; filename="Invoice_{bill.invoice_no}.pdf"'
+    )
+
+    pisa.CreatePDF(
+        html,
+        dest=response,
+        link_callback=link_callback   # ✅ VERY IMPORTANT
+    )
+
+    return response
+

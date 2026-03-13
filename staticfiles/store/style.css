@@ -1,0 +1,252 @@
+
+.dashboard-container {
+    padding: 30px;
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px;
+}
+
+.card {
+    padding: 20px;
+    border-radius: 14px;
+    color: white;
+    box-shadow: 0 10px 25px rgba(0,0,0,.25);
+    transition: transform .3s ease;
+}
+
+.card:hover {
+    transform: translateY(-6px);
+}
+
+.gradient-blue { background: linear-gradient(135deg,#3b82f6,#1e3a8a); }
+.gradient-purple { background: linear-gradient(135deg,#a855f7,#6b21a8); }
+.gradient-green { background: linear-gradient(135deg,#22c55e,#166534); }
+.gradient-red { background: linear-gradient(135deg,#ef4444,#7f1d1d); }
+
+.low-stock-box {
+    margin-top: 10px;
+}
+
+.low-stock {
+    background: rgba(255,255,255,.15);
+    padding: 6px 10px;
+    border-radius: 6px;
+    margin-bottom: 6px;
+}
+
+.ok-stock {
+    font-weight: bold;
+    color: #bbf7d0;
+}
+
+.dashboard-actions {
+    padding: 30px;
+}
+
+.action-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+}
+
+.dash-btn {
+    padding: 14px;
+    text-align: center;
+    border-radius: 10px;
+    font-weight: bold;
+    text-decoration: none;
+    color: white;
+    transition: transform .2s ease, opacity .2s;
+}
+
+.dash-btn:hover {
+    transform: scale(1.05);
+    opacity: .9;
+}
+
+.dash-btn.blue { background: #2563eb; }
+.dash-btn.purple { background: #7c3aed; }
+.dash-btn.green { background: #16a34a; }
+.dash-btn.orange { background: #ea580c; }
+
+
+/* ================== GLOBAL ANIMATIONS ================== */
+* {
+  transition: all 0.25s ease;
+}
+
+/* ================== BUTTONS ================== */
+button, .btn, a {
+  cursor: pointer;
+}
+
+button:hover, .btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(0,0,0,0.15);
+}
+
+button:active {
+  transform: scale(0.96);
+}
+
+/* ================== FORM INPUT ================== */
+input, select {
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 2px rgba(79,70,229,0.2);
+}
+
+/* ================== BILL TABLE ================== */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+  animation: fadeIn 0.5s ease;
+}
+
+th {
+  background: #4f46e5;
+  color: white;
+  padding: 10px;
+}
+
+td {
+  padding: 10px;
+  background: white;
+}
+
+/* Row animation */
+.bill-row {
+  animation: slideIn 0.4s ease;
+}
+
+.remove-row {
+  animation: slideOut 0.4s ease forwards;
+}
+
+/* ================== KEYFRAMES ================== */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideOut {
+  to {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+}
+.final-btn {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: white;
+  padding: 12px 25px;
+  border-radius: 8px;
+  font-size: 16px;
+  border: none;
+}
+
+.glow:hover {
+  box-shadow: 0 0 20px rgba(34,197,94,0.6);
+}
+.card {
+  animation: fadeIn 0.6s ease;
+}
+
+.card:hover {
+  transform: translateY(-6px) scale(1.03);
+}
+
+
+
+
+.delete {
+  background: #e74c3c;
+  color: white;
+  padding: 6px 10px;
+  border-radius: 4px;
+}
+
+
+.form-container {
+    display: flex;
+    justify-content: center;
+    margin-top: 40px;
+}
+
+.form-card {
+    background: #fff;
+    padding: 25px;
+    width: 350px;
+    border-radius: 10px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+}
+
+.form-title {
+    text-align: center;
+    margin-bottom: 15px;
+}
+
+input {
+    width: 100%;
+    padding: 10px;
+    margin-top: 5px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+.btn {
+    margin-top: 15px;
+    width: 100%;
+    padding: 10px;
+    border: none;
+    background: #4CAF50;
+    color: white;
+    font-size: 16px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.btn:hover {
+    background: #43a047;
+}
+
+/* AUTOCOMPLETE */
+.suggestions {
+    list-style: none;
+    margin: 5px 0 0;
+    padding: 0;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    max-height: 150px;
+    overflow-y: auto;
+    background: white;
+}
+
+.suggestions li {
+    padding: 8px 10px;
+    cursor: pointer;
+}
+
+.suggestions li:hover {
+    background: #f1f1f1;
+}

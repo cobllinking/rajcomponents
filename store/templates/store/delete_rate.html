@@ -1,0 +1,203 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Delete Rate</title>
+
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #ff9a9e, #fad0c4);
+            min-height: 100vh;
+        }
+
+        /* Center Container */
+        .delete-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 85vh;
+            animation: fadeIn .6s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* Card */
+        .delete-card {
+            background: rgba(255, 255, 255, 0.95);
+            width: 100%;
+            max-width: 480px;
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 25px 70px rgba(0, 0, 0, .25);
+            text-align: center;
+            animation: scaleUp .4s ease;
+            position: relative;
+        }
+
+        @keyframes scaleUp {
+            from {
+                transform: scale(.9);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* Warning Icon */
+        .delete-icon {
+            font-size: 70px;
+            margin-bottom: 15px;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.1);
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        /* Title */
+        .delete-title {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: #111827;
+        }
+
+        /* Warning Text */
+        .delete-warning {
+            color: #4b5563;
+            font-size: 15px;
+            margin-bottom: 20px;
+        }
+
+        /* Rate Summary */
+        .rate-summary {
+            background: #fff1f2;
+            border: 1px solid #fecaca;
+            border-radius: 16px;
+            padding: 18px;
+            margin-bottom: 25px;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        .rate-summary div {
+            margin-bottom: 8px;
+        }
+
+        /* Buttons */
+        .delete-actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .btn-delete {
+            flex: 1;
+            background: linear-gradient(45deg, #dc2626, #b91c1c);
+            color: white;
+            padding: 14px;
+            border-radius: 14px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s ease;
+        }
+
+        .btn-delete:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 15px 30px rgba(220, 38, 38, .4);
+        }
+
+        .btn-cancel {
+            flex: 1;
+            background: #f3f4f6;
+            color: #111827;
+            padding: 14px;
+            border-radius: 14px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: 0.3s ease;
+        }
+
+        .btn-cancel:hover {
+            background: #e5e7eb;
+            transform: translateY(-4px);
+        }
+
+        /* Responsive */
+        @media(max-width:480px) {
+            .delete-card {
+                margin: 20px;
+                padding: 25px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    {% include 'store/navbar.html' %}
+
+    <div class="delete-container">
+        <div class="delete-card">
+
+            <div class="delete-icon">⚠️</div>
+
+            <h2 class="delete-title">Delete Rate</h2>
+
+            <p class="delete-warning">
+                You are about to permanently delete this rate for
+                <strong>{{ product.name }}</strong>.
+            </p>
+
+            <div class="rate-summary">
+                <div><strong>Rate:</strong> ₹ {{ rate.rate }}</div>
+                <div><strong>Price:</strong> ₹ {{ rate.price }}</div>
+                <div><strong>Quantity:</strong> {{ rate.quantity }}</div>
+            </div>
+
+            <form method="post" class="delete-actions">
+                {% csrf_token %}
+                <button type="submit" class="btn-delete">
+                    🗑️ Yes, Delete
+                </button>
+
+                <a href="{% url 'view_products' %}" class="btn-cancel">
+                    ❌ Cancel
+                </a>
+            </form>
+
+        </div>
+    </div>
+
+</body>
+
+</html>

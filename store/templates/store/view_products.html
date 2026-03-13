@@ -1,37 +1,259 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'store/style.css' %}">
+<!DOCTYPE html>
+<html lang="en">
 
-<table border="1">
-{% include 'store/navbar.html' %}
-<br>
-<h2>All Products</h2>
+<head>
+    <meta charset="UTF-8">
+    <title>All Products</title>
 
-<form method="get">
-    <input type="text" name="q" placeholder="Search product..." value="{{ query }}">
-    <button type="submit">Search</button>
-    <a href="{% url 'view_products' %}">  Clear</a>
-</form>
-<table>
-<tr>
-    <th>Name</th>
-    <th>Rate</th>
-    <th>Price</th>
-    <th>Quantity</th>
-    <th>Action</th>
-</tr>
+    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-{% for product in products %}
-<tr>
-    <td>{{ product.name }}</td>
-    <td>{{ product.rate }}</td>
-    <td>{{ product.price }}</td>
-    <td>{{ product.quantity }}</td>
-    <td>
-        <a href="{% url 'edit_product' product.id %}" class="btn">Edit</a>
-    </td>
-</tr>
-{% endfor %}
-</table>
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            margin: 0;
+            min-height: 100vh;
+        }
 
-<br>
-<a href="{% url 'add_product' %}">Add Product</a>
+        .page-container {
+            max-width: 1100px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+
+        h2 {
+            margin-bottom: 30px;
+            font-weight: 700;
+            color: white;
+        }
+
+        .search-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .search-bar input {
+            flex: 1;
+            padding: 14px;
+            border-radius: 14px;
+            border: none;
+            outline: none;
+        }
+
+        .search-bar button,
+        .clear-btn {
+            padding: 14px 20px;
+            border-radius: 14px;
+            border: none;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .product-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .product-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .add-rate-btn {
+            background: #16a34a;
+            color: white;
+            padding: 8px 14px;
+            border-radius: 10px;
+            text-decoration: none;
+        }
+
+        .rate-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .rate-table th,
+        .rate-table td {
+            padding: 10px;
+            text-align: center;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .delete-btn {
+            color: red;
+        }
+
+        .floating-add {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #2563eb;
+            color: white;
+            padding: 18px;
+            border-radius: 50%;
+            text-decoration: none;
+            font-size: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    {% include 'store/navbar.html' %}
+
+    <div class="page-container">
+
+        <h2>📦 Products</h2>
+
+        <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="Search product...">
+            <a href="{% url 'view_products' %}" class="clear-btn">Clear</a>
+        </div>
+
+        <div id="productList">
+
+            {% for product in products %}
+            <div class="product-card">
+
+                <!-- 🔥 FIXED HEADER -->
+                <div class="product-header" onclick="toggleRates({{ product.id }})">
+                    <div>
+                        <h3>{{ product.name }}</h3>
+                        <span>Total Qty: {{ product.total_quantity }}</span>
+                    </div>
+
+                    <!-- 🔥 stopPropagation added -->
+                    <a href="{% url 'add_product_rate' product.id %}" class="add-rate-btn"
+                        onclick="event.stopPropagation();">
+                        ➕ Add Rate
+                    </a>
+                </div>
+
+                <table class="rate-table" id="rates-{{ product.id }}">
+                    <tr>
+                        <th>Rate</th>
+                        <th>Price</th>
+                        <th>Qty</th>
+                        <th>Actions</th>
+                    </tr>
+
+                    {% for rate in product.rates.all %}
+                    {% if rate.quantity > 0 %}
+                    <tr>
+                        <td>₹ {{ rate.rate }}</td>
+                        <td>₹ {{ rate.price }}</td>
+                        <td>{{ rate.quantity }}</td>
+                        <td>
+                            <a href="{% url 'edit_product_rate' rate.id %}">✏️</a>
+                            <a href="{% url 'delete_product_rate' rate.id %}" class="delete-btn">🗑️</a>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% empty %}
+                    <tr>
+                        <td colspan="4">No rates added</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+
+            </div>
+            {% endfor %}
+
+        </div>
+
+        <a href="{% url 'add_product' %}" class="floating-add">➕</a>
+
+    </div>
+
+    <script>
+
+        function toggleRates(id) {
+            if (!id || id === "undefined") return;
+
+            const table = document.getElementById("rates-" + id);
+            if (table) {
+                table.style.display =
+                    table.style.display === "table" ? "none" : "table";
+            }
+        }
+
+        const input = document.getElementById("searchInput");
+        const container = document.getElementById("productList");
+
+        input.addEventListener("input", async () => {
+
+            const q = input.value.trim();
+
+            const res = await fetch(`/products/search/?q=${q}`);
+            const data = await res.json();
+
+            container.innerHTML = "";
+
+            data.forEach(p => {
+
+                if (!p.id) return;
+
+                let ratesHtml = "";
+
+                if (p.rates.length > 0) {
+                    p.rates.forEach(r => {
+                        ratesHtml += `
+                    <tr>
+                        <td>₹ ${r.rate}</td>
+                        <td>₹ ${r.price}</td>
+                        <td>${r.quantity}</td>
+                        <td>
+                            <a href="${r.edit_url}">✏️</a>
+                            <a href="${r.delete_url}" class="delete-btn">🗑️</a>
+                        </td>
+                    </tr>`;
+                    });
+                } else {
+                    ratesHtml = `<tr><td colspan="4">No rates added</td></tr>`;
+                }
+
+                container.innerHTML += `
+            <div class="product-card">
+                <div class="product-header" onclick="toggleRates(${p.id})">
+                    <div>
+                        <h3>${p.name}</h3>
+                        <span>Total Qty: ${p.total_quantity}</span>
+                    </div>
+
+                    <a href="${p.add_rate_url}"
+                       class="add-rate-btn"
+                       onclick="event.stopPropagation();">
+                       ➕ Add Rate
+                    </a>
+                </div>
+
+                <table class="rate-table" id="rates-${p.id}">
+                    <tr>
+                        <th>Rate</th>
+                        <th>Price</th>
+                        <th>Qty</th>
+                        <th>Actions</th>
+                    </tr>
+                    ${ratesHtml}
+                </table>
+            </div>`;
+            });
+
+        });
+
+    </script>
+
+</body>
+
+</html>

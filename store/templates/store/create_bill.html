@@ -1,123 +1,432 @@
 {% load static %}
 <!DOCTYPE html>
 <html>
+
 <head>
     <title>Create Bill</title>
-    <link rel="stylesheet" href="{% static 'store/style.css' %}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            min-height: 100vh;
+        }
+
+        /* Main Card */
+        .card {
+            border-radius: 25px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
+            animation: fadeUp .6s ease;
+            backdrop-filter: blur(6px);
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Heading */
+        h3 {
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        /* Inputs */
+        .form-control,
+        .form-select {
+            border-radius: 12px;
+            transition: .3s;
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            box-shadow: 0 0 0 3px rgba(13, 110, 253, .2);
+            transform: scale(1.02);
+        }
+
+        /* Add Button */
+        .btn-success {
+            background: linear-gradient(45deg, #16a34a, #22c55e);
+            border: none;
+            border-radius: 14px;
+            font-weight: 600;
+            transition: .3s;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, .3);
+        }
+
+        /* Save Bill Button */
+        .btn-primary {
+            background: linear-gradient(45deg, #2563eb, #1d4ed8);
+            border: none;
+            border-radius: 14px;
+            font-weight: 600;
+            transition: .3s;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, .3);
+        }
+
+        /* Table */
+        .table {
+            border-radius: 18px;
+            overflow: hidden;
+            animation: fadeTable .4s ease;
+        }
+
+        @keyframes fadeTable {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .table thead {
+            background: linear-gradient(45deg, #0d6efd, #2563eb);
+            color: white;
+            font-weight: 600;
+        }
+
+        .table tbody tr {
+            transition: .3s;
+        }
+
+        .table tbody tr:hover {
+            background: #f1f5ff;
+            transform: scale(1.01);
+        }
+
+        /* Remove Button */
+        .remove-btn {
+            cursor: pointer;
+            font-size: 18px;
+            transition: .2s;
+        }
+
+        .remove-btn:hover {
+            transform: scale(1.3);
+            color: #dc2626;
+        }
+
+        /* Stock Warning */
+        .stock-low {
+            color: #dc2626;
+            font-weight: bold;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: .6;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        /* Totals Section */
+        .text-end span {
+            font-weight: 600;
+        }
+
+        /* Responsive */
+        @media(max-width:768px) {
+            .card {
+                padding: 20px !important;
+            }
+        }
+    </style>
+
 </head>
+
 <body>
 
-{% include 'store/navbar.html' %}
+    {% include 'store/navbar.html' %}
 
-<div class="pos-container">
+    <div class="container py-4">
 
-    <h2 class="pos-title">🧾 Create Bill (POS)</h2>
+        <div class="card p-4">
 
-    {% if error %}
-        <p class="error">{{ error }}</p>
-    {% endif %}
+            <h3 class="text-primary mb-4">🧾 Create Bill</h3>
 
-    <!-- ================= ADD ITEM SECTION ================= -->
-    <div class="pos-add-item">
-        <form method="post" class="pos-form">
-            {% csrf_token %}
+            <form method="POST">
+                {% csrf_token %}
 
-            <select name="product" required>
-                {% for product in products %}
-                <option value="{{ product.id }}">
-                    {{ product.name }} | ₹{{ product.price }} | Stock: {{ product.quantity }}
-                </option>
-                {% endfor %}
-            </select>
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label>Customer Name</label>
+                        <input type="text" name="customer_name" class="form-control" value="{{ bill.customer_name }}"
+                            required>
+                    </div>
+                    <div class="col-md-6">
+                        <label>Mobile</label>
+                        <input type="text" name="mobile" class="form-control" value="{{ bill.mobile }}" required>
+                    </div>
+                </div>
 
-            <input type="number" name="quantity" min="1" placeholder="Qty" required>
+                <hr>
 
-            <button type="submit">➕ Add</button>
-        </form>
+                <div class="row g-3 align-items-end">
+
+                    <div class="col-md-4">
+                        <label>Product</label>
+                        <select id="productSelect" class="form-select">
+                            <option value="">Choose Product</option>
+                            {% for p in products %}
+                            <option value="{{ p.id }}">
+                                {{ p.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label>Rate</label>
+                        <select id="rateSelect" class="form-select">
+                            <option value="">Choose Rate</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <label>Qty</label>
+                        <input type="number" id="quantityInput" class="form-control" min="1">
+                    </div>
+
+                    <div class="col-md-3">
+                        <button type="button" class="btn btn-success w-100" onclick="addToCart()">➕ Add</button>
+                    </div>
+
+                </div>
+
+                <hr class="my-4">
+
+                <table class="table table-bordered text-center">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Rate</th>
+                            <th>Qty</th>
+                            <th>Stock Left</th>
+                            <th>Total</th>
+                            <th>Remove</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cartBody"></tbody>
+                </table>
+
+                <div class="text-end">
+                    Subtotal: ₹ <span id="subtotal">0.00</span><br>
+                    CGST (9%): ₹ <span id="cgst">0.00</span><br>
+                    SGST (9%): ₹ <span id="sgst">0.00</span><br>
+                    <h5>Grand Total: ₹ <span id="grandTotal">0.00</span></h5>
+                </div>
+
+                <input type="hidden" name="items" id="itemsInput">
+
+                <div class="text-end mt-3">
+                    <button type="submit" class="btn btn-primary px-4">💾 Save Bill</button>
+                </div>
+
+            </form>
+        </div>
     </div>
+    <script>
 
-    <!-- ================= BILL ITEMS TABLE ================= -->
-    <div class="pos-table-card">
-        <h3>🛒 Bill Items</h3>
+        let cart = [];
 
-        {% if cart %}
-        <table class="pos-table">
-            <tr>
-                <th>Product</th>
-                <th>Qty</th>
-                <th>Price</th>
-                <th>Total</th>
-                <th>Action</th>
-            </tr>
+        // 🔥 Load rates
+        document.getElementById("productSelect").addEventListener("change", function () {
 
-            {% for pid, item in cart.items %}
-            <tr>
-                <td>{{ item.name }}</td>
+            const productId = this.value;
+            const rateSelect = document.getElementById("rateSelect");
+            rateSelect.innerHTML = '<option value="">Choose Rate</option>';
 
-                <td>
-                    <form method="post" action="{% url 'update_qty' pid %}">
-                        {% csrf_token %}
-                        <input type="number"
-                               name="quantity"
-                               value="{{ item.quantity }}"
-                               min="1"
-                               class="qty-input">
-                    </form>
-                </td>
+            if (!productId) return;
 
-                <td>₹ {{ item.price }}</td>
-                <td class="bill-total">₹ {{ item.total }}</td>
+            fetch(`/products/${productId}/rates/`)
+                .then(res => res.json())
+                .then(data => {
+                    data.forEach(rate => {
+                        rateSelect.innerHTML += `
+                    <option value="${rate.price}" data-stock="${rate.quantity}">
+                        ₹ ${rate.price} (Stock: ${rate.quantity})
+                    </option>`;
+                    });
+                });
+        });
 
-                <td>
-                    <a href="{% url 'remove_item' pid %}" class="btn btn-danger">✖</a>
-                </td>
-            </tr>
-            {% endfor %}
-        </table>
-        {% else %}
-        <p class="empty-cart">No items added yet</p>
-        {% endif %}
-    </div>
+        // 🔥 Auto focus quantity
+        document.getElementById("rateSelect").addEventListener("change", function () {
+            if (this.value) {
+                document.getElementById("quantityInput").focus();
+            }
+        });
 
-    <!-- ================= TOTALS ================= -->
-    <div class="pos-summary">
-        <p>Subtotal: <span>₹ {{ subtotal }}</span></p>
-        <p>GST (18%): <span>₹ {{ gst }}</span></p>
-        <h3>Grand Total: <span>₹ {{ total }}</span></h3>
-    </div>
+        // 🔥 Add to cart
+        function addToCart() {
 
-    <!-- ================= CUSTOMER DETAILS ================= -->
-    <div class="pos-customer">
-        <h3>👤 Customer Details</h3>
+            const productSelect = document.getElementById("productSelect");
+            const rateSelect = document.getElementById("rateSelect");
+            const quantityInput = document.getElementById("quantityInput");
 
-        <form method="post"
-              action="{% if request.session.edit_bill_id %}
-                      {% url 'update_bill' request.session.edit_bill_id %}
-                      {% else %}
-                      {% url 'generate_bill' %}
-                      {% endif %}"
-              class="customer-form">
+            const productId = productSelect.value;
+            const productName = productSelect.options[productSelect.selectedIndex].text;
 
-            {% csrf_token %}
+            const price = parseFloat(rateSelect.value);
+            const stock = parseInt(rateSelect.options[rateSelect.selectedIndex]?.dataset.stock || 0);
+            const qty = parseInt(quantityInput.value);
 
-            <input type="text" name="customer_name" placeholder="Customer Name" required>
-            <input type="text"
-                   name="mobile_no"
-                   pattern="[0-9]{10}"
-                   placeholder="Mobile Number"
-                   required>
+            if (!productId) return alert("Select product");
+            if (!price) return alert("Select rate");
+            if (!qty || qty <= 0) return alert("Invalid quantity");
 
-            <button type="submit" class="pos-submit">
-                {% if request.session.edit_bill_id %}
-                    🔄 Update Bill
-                {% else %}
-                    💾 Generate Bill
-                {% endif %}
-            </button>
-        </form>
-    </div>
+            const existing = cart.find(item =>
+                item.product_id === productId && item.price === price
+            );
 
-</div>
+            if (existing) {
 
-</body>
-</html>
+                const newQty = existing.quantity + qty;
+                if (newQty > stock) return alert("Stock exceeded");
+
+                existing.quantity = newQty;
+                existing.total = newQty * price;
+
+            } else {
+
+                if (qty > stock) return alert("Stock not available");
+
+                cart.push({
+                    product_id: productId,
+                    product_name: productName,
+                    price: price,
+                    quantity: qty,
+                    total: price * qty,
+                    stock: stock
+                });
+            }
+
+            renderCart();
+
+            quantityInput.value = "";
+            productSelect.value = "";
+            document.getElementById("rateSelect").innerHTML = '<option value="">Choose Rate</option>';
+            productSelect.focus();
+        }
+
+        // 🔥 Render cart with editable quantity
+        function renderCart() {
+
+            const tbody = document.getElementById("cartBody");
+            tbody.innerHTML = "";
+
+            cart.forEach((item, index) => {
+
+                const stockLeft = item.stock - item.quantity;
+                const stockClass = stockLeft < 5 ? "stock-low" : "";
+
+                tbody.innerHTML += `
+        <tr>
+            <td>${item.product_name}</td>
+            <td>₹ ${item.price.toFixed(2)}</td>
+            <td>
+                <input type="number"
+                       min="1"
+                       value="${item.quantity}"
+                       class="form-control form-control-sm"
+                       onchange="updateQuantity(${index}, this.value)">
+            </td>
+            <td class="${stockClass}">
+                <span id="stockPreview${index}">${stockLeft}</span>
+            </td>
+            <td>₹ <span id="total${index}">
+                ${item.total.toFixed(2)}
+            </span></td>
+            <td>
+                <span class="remove-btn" onclick="removeItem(${index})">❌</span>
+            </td>
+        </tr>`;
+            });
+
+            updateTotals();
+        }
+
+        // 🔥 Update quantity live
+        function updateQuantity(index, newQty) {
+
+            newQty = parseInt(newQty);
+
+            if (!newQty || newQty <= 0) {
+                alert("Invalid quantity");
+                renderCart();
+                return;
+            }
+
+            if (newQty > cart[index].stock) {
+                alert("Stock exceeded");
+                renderCart();
+                return;
+            }
+
+            cart[index].quantity = newQty;
+            cart[index].total = newQty * cart[index].price;
+
+            renderCart();
+        }
+
+        // 🔥 Remove item
+        function removeItem(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+
+        // 🔥 Update totals
+        function updateTotals() {
+
+            let subtotal = 0;
+
+            cart.forEach(item => {
+                subtotal += item.total;
+            });
+
+            const cgst = subtotal * 0.09;
+            const sgst = subtotal * 0.09;
+            const grand = subtotal + cgst + sgst;
+
+            document.getElementById("subtotal").innerText = subtotal.toFixed(2);
+            document.getElementById("cgst").innerText = cgst.toFixed(2);
+            document.getElementById("sgst").innerText = sgst.toFixed(2);
+            document.getElementById("grandTotal").innerText = grand.toFixed(2);
+
+            document.getElementById("itemsInput").value = JSON.stringify(cart);
+        }
+
+        // 🔥 Enter key to add
+        document.getElementById("quantityInput").addEventListener("keypress", function (e) {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                addToCart();
+            }
+        });
+
+    </script>
